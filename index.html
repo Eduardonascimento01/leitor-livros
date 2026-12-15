@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Leitor de Livros</title>
-  <meta name="description" content="Leia PDFs, imagens e textos em voz alta, com a palavra destacada.">
+  <meta name="description" content="Leia PDFs, imagens, textos e páginas da internet em voz alta, com a palavra destacada.">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📖</text></svg>">
   <link rel="stylesheet" href="estilo.css">
 </head>
@@ -14,6 +14,8 @@
     <div class="arquivo">
       <label class="botao principal" for="entrada">Abrir arquivo</label>
       <input id="entrada" type="file" accept=".pdf,.txt,image/*" multiple hidden>
+      <button id="abrirLink" class="botao" type="button">🔗 Ler um link</button>
+      <button id="abrirColar" class="botao" type="button">📋 Colar texto</button>
       <button id="exemplo" class="botao" type="button">Ver exemplo</button>
     </div>
   </header>
@@ -47,7 +49,8 @@
     <div class="vazio">
       <p class="grande-icone">📚</p>
       <p><strong>Abra um PDF, uma imagem ou um .txt</strong><br>
-        ou arraste o arquivo para cá.</p>
+        ou arraste o arquivo para cá.<br>
+        Também dá para ler um link da internet ou colar um texto.</p>
       <p class="dica">Dica: clique em qualquer palavra para começar a ler dali.</p>
     </div>
   </main>
@@ -56,8 +59,34 @@
 
   <div id="soltar" class="soltar" hidden>Solte o arquivo para abrir</div>
 
+  <dialog id="janelaLink" class="janela" aria-labelledby="tituloLink">
+    <form id="formLink" method="dialog">
+      <h2 id="tituloLink">Ler um link</h2>
+      <label class="rotulo" for="campoLink">Cole o endereço de uma página ou de um PDF</label>
+      <input id="campoLink" type="url" inputmode="url" autocomplete="url" placeholder="https://..." required maxlength="2000">
+      <p class="dica">O leitor busca a página e lê só o texto principal, sem menus nem propagandas. Páginas que pedem login não funcionam: nesse caso, use "Colar texto".</p>
+      <div class="acoes">
+        <button class="botao" type="button" data-fechar>Cancelar</button>
+        <button class="botao principal" type="submit">Ler</button>
+      </div>
+    </form>
+  </dialog>
+
+  <dialog id="janelaColar" class="janela" aria-labelledby="tituloColar">
+    <form id="formColar" method="dialog">
+      <h2 id="tituloColar">Colar texto</h2>
+      <label class="rotulo" for="campoColar">Cole aqui o texto que você quer ouvir</label>
+      <textarea id="campoColar" rows="8" required maxlength="2000000"></textarea>
+      <div class="acoes">
+        <button class="botao" type="button" data-fechar>Cancelar</button>
+        <button class="botao principal" type="submit">Ler</button>
+      </div>
+    </form>
+  </dialog>
+
   <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+  <script src="vendor/Readability.js"></script>
   <script src="texto.js"></script>
   <script src="app.js"></script>
 </body>

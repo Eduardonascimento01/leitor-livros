@@ -12,6 +12,9 @@
     voz: $('voz'), velocidade: $('velocidade'), velValor: $('velValor'),
     fonteMenos: $('fonteMenos'), fonteMais: $('fonteMais'), tema: $('tema'), soltar: $('soltar'),
     voltar: $('voltar'), modo: $('modo'),
+    abrirLink: $('abrirLink'), abrirColar: $('abrirColar'),
+    janelaLink: $('janelaLink'), formLink: $('formLink'), campoLink: $('campoLink'),
+    janelaColar: $('janelaColar'), formColar: $('formColar'), campoColar: $('campoColar'),
   };
 
   // ---------- preferências (guardadas só neste navegador) ----------
@@ -121,9 +124,12 @@
   }
 
   async function fonteDePdf(arquivo) {
+    return fontePdfDeBytes(await arquivo.arrayBuffer());
+  }
+  async function fontePdfDeBytes(dados) {
     if (!window.pdfjsLib) throw new Error('não consegui carregar o leitor de PDF (sem internet?)');
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-    const pdf = await pdfjsLib.getDocument({ data: await arquivo.arrayBuffer() }).promise;
+    const pdf = await pdfjsLib.getDocument({ data: dados }).promise;
     return {
       total: pdf.numPages,
       async obterPagina(n) {
@@ -171,10 +177,152 @@
     };
   }
 
-  function fonteDeTexto(texto) {
-    const paginas = Texto.dividirEmPaginas(Texto.paragrafosDeLinhas(texto.split(/\r?\n/)));
+  function fonteDeParagrafos(paragrafos) {
+    const paginas = Texto.dividirEmPaginas(paragrafos);
     return { total: paginas.length, obterPagina: async n => paginas[n] };
   }
+  const fonteDeTexto = texto => fonteDeParagrafos(Texto.paragrafosDeLinhas(texto.split(/\r?\n/)));
+
+  // ---------- ler um link (página da internet ou PDF) ----------
+  // O navegador não deixa o leitor baixar páginas de outros sites (regra CORS).
+  // Quem busca é o "entregador", um Worker na Cloudflare (pasta entregador/).
+  const ENTREGADOR_PADRAO = 'https://leitor-entregador.eduardonascimento01.workers.dev';
+  // Só no PC (localhost) dá para trocar o entregador, para testar
+  const ENTREGADOR = (/^(localhost|127\.0\.0\.1)$/.test(location.hostname) &&
+    new URLSearchParams(location.search).get('entregador')) || ENTREGADOR_PADRAO;
+
+  // Descobre a codificação das letras: a que o site informou, a do <meta charset> ou UTF-8
+  function decodificar(bytes, charset) {
+    if (!charset) {
+      const inicio = new TextDecoder('latin1').decode(bytes.slice(0, 4096));
+      const m = /<meta[^>]+charset=["']?([\w-]{1,40})/i.exec(inicio);
+      if (m) charset = m[1];
+    }
+    try { return new TextDecoder(charset || 'utf-8').decode(bytes); }
+    catch { return new TextDecoder('utf-8').decode(bytes); }
+  }
+
+  // HTML -> parágrafos. O DOMParser não roda os scripts da página: é só leitura.
+  const BLOCOS = 'p,h1,h2,h3,h4,h5,h6,li,blockquote,pre,dt,dd,figcaption,td,th';
+  const contarPalavras = t => (String(t || '').match(/\S+/g) || []).length;
+  function paragrafosDoHtml(html, enderecoFinal) {
+    const doc = new DOMParser().parseFromString(html, 'text/html');
+    const base = doc.createElement('base');
+    base.href = enderecoFinal;
+    doc.head.prepend(base);
+    // Partes que atrapalham a leitura em voz alta: quadros de resumo, menus de
+    // navegação, botões de "editar" e as notas de rodapé [1] [2]
+    doc.querySelectorAll('script, style, noscript, table.infobox, .infobox, .navbox, .mw-editsection, sup.reference, .noprint, [aria-hidden="true"]')
+      .forEach(el => el.remove());
+    let titulo = (doc.title || '').trim();
+    let corpo = doc.body;
+    if (window.Readability) {
+      const artigo = new Readability(doc, { charThreshold: 300 }).parse();
+      if (artigo && artigo.content) {
+        if (artigo.title) titulo = artigo.title.trim();
+        corpo = new DOMParser().parseFromString(artigo.content, 'text/html').body;
+      }
+    }
+    if (!corpo) return { titulo, paragrafos: [] };
+    corpo.querySelectorAll('sup, script, style').forEach(el => el.remove());
+    const blocos = [];
+    for (const el of corpo.querySelectorAll(BLOCOS)) {
+      if (!el.querySelector(BLOCOS)) blocos.push(el.textContent);
+    }
+    // Se os blocos deixaram de fora boa parte do texto, usa o texto inteiro por linhas
+    const total = contarPalavras(corpo.textContent);
+    if (contarPalavras(blocos.join(' ')) < total * 0.6) {
+      blocos.length = 0;
+      blocos.push(...corpo.textContent.split(/\n+/));
+    }
+    const paragrafos = Texto.paragrafosDeBlocos(blocos);
+    if (titulo && paragrafos[0] !== titulo) paragrafos.unshift(titulo);
+    return { titulo, paragrafos };
+  }
+
+  async function lerLink(endereco) {
+    let link;
+    try { link = new URL(endereco.trim()); } catch { status('Isso não parece um link. Ele deve começar com https://'); return; }
+    if (!/^https?:$/.test(link.protocol)) { status('Só links que começam com http:// ou https://.'); return; }
+    parar();
+    status(`Buscando ${link.hostname}...`);
+    tela.abrirLink.disabled = true;
+    try {
+      let resp;
+      try {
+        resp = await fetch(`${ENTREGADOR}/?url=${encodeURIComponent(link.href)}`, { signal: AbortSignal.timeout(40000) });
+      } catch (e) {
+        throw new Error(e && e.name === 'TimeoutError' ? 'o site demorou demais para responder.' : 'sem conexão com o entregador (sem internet?).');
+      }
+      if (!resp.ok) {
+        const dados = await resp.json().catch(() => ({}));
+        throw new Error(dados.erro || `erro ${resp.status}.`);
+      }
+      const tipo = resp.headers.get('X-Tipo') || '';
+      const final = resp.headers.get('X-Endereco-Final') || link.href;
+      const bytes = new Uint8Array(await resp.arrayBuffer());
+      const chave = `leitor:marca:link:${final}`;
+      const nomeHost = new URL(final).hostname.replace(/^www\./, '');
+      const ehPdf = tipo === 'application/pdf' || (bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46);
+      let fonte, nome;
+      if (ehPdf) {
+        fonte = await fontePdfDeBytes(bytes);
+        nome = decodeURIComponent(new URL(final).pathname.split('/').pop() || '') || nomeHost;
+      } else {
+        const texto = decodificar(bytes, resp.headers.get('X-Charset'));
+        let paragrafos, titulo = '';
+        if (tipo === 'text/plain') paragrafos = Texto.paragrafosDeLinhas(texto.split(/\r?\n/));
+        else ({ titulo, paragrafos } = paragrafosDoHtml(texto, final));
+        if (contarPalavras(paragrafos.join(' ')) < 20) {
+          throw new Error('não achei texto nessa página. Ela pode montar o texto só depois de abrir. Copie o texto e use "Colar texto".');
+        }
+        fonte = fonteDeParagrafos(paragrafos);
+        nome = titulo || nomeHost;
+      }
+      iniciar(Object.assign(fonte, { nome, chave }));
+    } catch (e) {
+      status('Não deu para ler o link: ' + e.message);
+    } finally {
+      tela.abrirLink.disabled = false;
+    }
+  }
+
+  // ---------- janelas "Ler um link" e "Colar texto" ----------
+  function abrirJanela(janela, campo) {
+    if (typeof janela.showModal !== 'function') return false;
+    campo.value = '';
+    janela.showModal();
+    campo.focus();
+    return true;
+  }
+  document.querySelectorAll('dialog [data-fechar]').forEach(b => { b.onclick = () => b.closest('dialog').close(); });
+  // Tocar fora da janela fecha
+  document.querySelectorAll('dialog').forEach(d => d.addEventListener('click', e => { if (e.target === d) d.close(); }));
+  tela.abrirLink.onclick = () => {
+    if (!abrirJanela(tela.janelaLink, tela.campoLink)) {
+      const v = prompt('Cole o endereço da página ou do PDF:');
+      if (v) lerLink(v);
+    }
+  };
+  tela.formLink.addEventListener('submit', e => {
+    e.preventDefault();
+    const v = tela.campoLink.value;
+    tela.janelaLink.close();
+    lerLink(v);
+  });
+  tela.abrirColar.onclick = () => { abrirJanela(tela.janelaColar, tela.campoColar); };
+  tela.formColar.addEventListener('submit', e => {
+    e.preventDefault();
+    const texto = tela.campoColar.value;
+    if (!texto.trim()) return;
+    tela.janelaColar.close();
+    tela.campoColar.value = '';
+    parar();
+    const inicio = texto.trim().slice(0, 40);
+    iniciar(Object.assign(fonteDeTexto(texto), {
+      nome: 'Texto colado', chave: `leitor:marca:colado:${texto.length}:${inicio}`,
+    }));
+  });
 
   async function abrirArquivos(lista) {
     const arquivos = Array.from(lista || []);
@@ -549,7 +697,7 @@
 
   // Atalhos: espaço = ler/pausar; setas = página
   document.addEventListener('keydown', e => {
-    if (e.target.closest('select, input, textarea') || e.ctrlKey || e.altKey || e.metaKey) return;
+    if (e.target.closest('select, input, textarea, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === 'Space') { e.preventDefault(); if (estado.fonte) tela.tocar.click(); }
     else if (e.key === 'ArrowRight' && !tela.pagProx.disabled) trocarPagina(1);
     else if (e.key === 'ArrowLeft' && !tela.pagAnt.disabled) trocarPagina(-1);

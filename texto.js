@@ -177,7 +177,18 @@
     return paginas.length ? paginas : [[]];
   }
 
-  const api = { linhasDoPdf, linhasTokensDoPdf, linhasTokensDoOcr, paragrafosDeTokens, paragrafosDeLinhas, montarPagina, fimDaFrase,
+  // Blocos de texto de uma página da internet (título, parágrafos, itens) viram
+  // parágrafos limpos: espaços juntados, blocos vazios e repetidos seguidos fora.
+  function paragrafosDeBlocos(blocos) {
+    const saida = [];
+    for (const b of blocos) {
+      const limpo = String(b || '').replace(/\s+/g, ' ').trim();
+      if (limpo && limpo !== saida[saida.length - 1]) saida.push(limpo);
+    }
+    return saida;
+  }
+
+  const api = { paragrafosDeBlocos, linhasDoPdf, linhasTokensDoPdf, linhasTokensDoOcr, paragrafosDeTokens, paragrafosDeLinhas, montarPagina, fimDaFrase,
     montarFala, palavraNoChar, dividirEmPaginas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Texto = api;

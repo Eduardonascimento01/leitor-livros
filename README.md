@@ -12,6 +12,11 @@ Lê PDFs, fotos de páginas e arquivos `.txt` em voz alta, **destacando a palavr
 - **Rolagem contínua:** as páginas aparecem uma embaixo da outra. Durante a leitura você pode rolar à vontade; o botão "Voltar para a leitura" faz a tela acompanhar a voz de novo.
 - **Ver página original** (PDF e imagens): mostra o livro como ele é, uma página embaixo da outra, e marca a palavra lida em cima da própria página (como um marca-texto). O botão alterna com o modo texto.
 - Passa de página sozinho; tema claro/escuro; letra maior ou menor; funciona no celular.
+- **Ler um link:** colo o endereço de uma página ou de um PDF da internet e ele lê do mesmo jeito. Ele pega só o texto principal, sem menus nem propagandas (com o Readability, da Mozilla).
+- **Colar texto:** para os sites que pedem login ou bloqueiam, eu copio o texto e colo.
+
+### Por que tem a pasta `entregador`
+O navegador não deixa um site baixar páginas de outro site (é uma regra de segurança chamada CORS). Então eu fiz um "entregador": um Worker na Cloudflare que busca a página e devolve para o leitor. Ele só atende o meu leitor, só busca páginas públicas e só aceita HTML, texto ou PDF de até 20 MB.
 
 ### Atalhos
 | Tecla | Ação |
@@ -29,7 +34,8 @@ Lê PDFs, fotos de páginas e arquivos `.txt` em voz alta, **destacando a palavr
 ## Como funciona (resumo)
 1. `texto.js`: transforma o texto bruto em parágrafos e palavras, e prepara cada frase para a voz (junta "pala-" + "vra", corta frases longas).
 2. `app.js`: a tela, a abertura dos arquivos e a voz. A voz (Web Speech API) fala uma frase por vez e avisa em qual letra está (evento `onboundary`); o programa converte essa posição na palavra e a pinta.
-3. Bibliotecas por CDN: [PDF.js](https://mozilla.github.io/pdf.js/) 3.11.174 e [Tesseract.js](https://tesseract.projectnaptha.com/) 5.1.1.
+3. Bibliotecas por CDN: [PDF.js](https://mozilla.github.io/pdf.js/) 3.11.174 e [Tesseract.js](https://tesseract.projectnaptha.com/) 5.1.1. O [Readability](https://github.com/mozilla/readability) 0.6.0 está na pasta `vendor/` (licença Apache 2.0).
+4. `entregador/`: o Worker da Cloudflare (`node teste.ts` testa as regras; `cf deploy` publica).
 
 ## Testes
 ```

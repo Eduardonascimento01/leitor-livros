@@ -72,4 +72,9 @@ teste('OCR: caixas viram frações da imagem e parágrafos são separados', () =
   assert.deepStrictEqual(ps[0][1].caixas[0], { x: 0.2, y: 0.1, w: 0.1, h: 0.1 });
 });
 
+teste('blocos de página da internet viram parágrafos limpos', () => {
+  const ps = T.paragrafosDeBlocos(['  Título  da\n notícia ', '', 'Título da notícia', 'Primeiro   parágrafo.', null, '   ']);
+  assert.deepStrictEqual(ps, ['Título da notícia', 'Primeiro parágrafo.']);
+});
+
 console.log(`\n${ok} testes passaram.`);
