@@ -141,6 +141,13 @@
     return ultima;
   }
 
+  // Começo da frase em que a palavra "i" está (volta até o fim da frase anterior).
+  function inicioDaFrase(pagina, i) {
+    let j = Math.max(0, Math.min(i, pagina.palavras.length - 1));
+    while (j > 0 && !FIM_DE_FRASE.test(pagina.palavras[j - 1]) && !pagina.fimParagrafo.has(j - 1)) j--;
+    return j;
+  }
+
   // Texto que vai para a voz + a posição (letra) onde cada palavra começa nele.
   function montarFala(palavras, ini, fim) {
     const offsets = [];
@@ -188,7 +195,7 @@
     return saida;
   }
 
-  const api = { paragrafosDeBlocos, linhasDoPdf, linhasTokensDoPdf, linhasTokensDoOcr, paragrafosDeTokens, paragrafosDeLinhas, montarPagina, fimDaFrase,
+  const api = { paragrafosDeBlocos, linhasDoPdf, linhasTokensDoPdf, linhasTokensDoOcr, paragrafosDeTokens, paragrafosDeLinhas, montarPagina, fimDaFrase, inicioDaFrase,
     montarFala, palavraNoChar, dividirEmPaginas };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else raiz.Texto = api;

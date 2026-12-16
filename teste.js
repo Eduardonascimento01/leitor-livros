@@ -72,6 +72,16 @@ teste('OCR: caixas viram frações da imagem e parágrafos são separados', () =
   assert.deepStrictEqual(ps[0][1].caixas[0], { x: 0.2, y: 0.1, w: 0.1, h: 0.1 });
 });
 
+teste('começo da frase (para voltar um trecho)', () => {
+  const p = T.montarPagina(['Uma frase. Outra frase sem ponto', 'Novo parágrafo aqui.']);
+  // palavras: Uma(0) frase.(1) Outra(2) frase(3) sem(4) ponto(5) Novo(6) parágrafo(7) aqui.(8)
+  assert.strictEqual(T.inicioDaFrase(p, 0), 0);
+  assert.strictEqual(T.inicioDaFrase(p, 1), 0);
+  assert.strictEqual(T.inicioDaFrase(p, 4), 2);
+  assert.strictEqual(T.inicioDaFrase(p, 8), 6);   // o fim do parágrafo também separa
+  assert.strictEqual(T.inicioDaFrase(p, 99), 6);  // posição fora da página: fica na última frase
+});
+
 teste('blocos de página da internet viram parágrafos limpos', () => {
   const ps = T.paragrafosDeBlocos(['  Título  da\n notícia ', '', 'Título da notícia', 'Primeiro   parágrafo.', null, '   ']);
   assert.deepStrictEqual(ps, ['Título da notícia', 'Primeiro parágrafo.']);

@@ -11,6 +11,7 @@ Lê PDFs, fotos de páginas e arquivos `.txt` em voz alta, **destacando a palavr
 - **Marcador automático:** ao abrir o mesmo arquivo de novo, continua de onde parou.
 - **Rolagem contínua:** as páginas aparecem uma embaixo da outra. Durante a leitura você pode rolar à vontade; o botão "Voltar para a leitura" faz a tela acompanhar a voz de novo.
 - **Ver página original** (PDF e imagens): mostra o livro como ele é, uma página embaixo da outra, e marca a palavra lida em cima da própria página (como um marca-texto). O botão alterna com o modo texto.
+- **⏮ e ⏭ voltam e avançam um trecho** (uma frase), como no player de música: o ⏮ volta para o começo da frase e, apertando de novo, para a frase de antes.
 - Passa de página sozinho; tema claro/escuro; letra maior ou menor; funciona no celular.
 - **Ler um link:** colo o endereço de uma página ou de um PDF da internet e ele lê do mesmo jeito. Ele pega só o texto principal, sem menus nem propagandas (com o Readability, da Mozilla).
 - **Colar texto:** para os sites que pedem login ou bloqueiam, eu copio o texto e colo.
@@ -22,7 +23,8 @@ O navegador não deixa um site baixar páginas de outro site (é uma regra de se
 | Tecla | Ação |
 |---|---|
 | Espaço | ler / pausar |
-| ← → | página anterior / próxima |
+| ← → | voltar / avançar um trecho (uma frase) |
+| Shift + ← → | página anterior / próxima |
 
 ## Como usar
 - **Online:** https://eduardonascimento01.github.io/leitor-livros/

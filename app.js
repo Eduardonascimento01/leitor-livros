@@ -525,8 +525,8 @@
   function atualizarBotoes() {
     const total = estado.fonte ? estado.fonte.total : 0;
     tela.paginaInfo.textContent = `Página ${total ? estado.atual + 1 : 0} de ${total}`;
-    tela.pagAnt.disabled = !total || estado.atual === 0;
-    tela.pagProx.disabled = !total || estado.atual >= total - 1;
+    tela.pagAnt.disabled = !total;
+    tela.pagProx.disabled = !total;
     tela.tocar.disabled = !total;
     tela.tocar.textContent = estado.lendo ? '⏸' : '▶';
     tela.tocar.setAttribute('aria-label', estado.lendo ? 'Pausar' : 'Ler');
@@ -673,8 +673,57 @@
     parar();
     if (await irParaPagina(estado.atual + delta) && continuar) tocar(0);
   }
-  tela.pagAnt.onclick = () => trocarPagina(-1);
-  tela.pagProx.onclick = () => trocarPagina(1);
+  // ---------- voltar e avançar um trecho (uma frase) ----------
+  // Vai para a palavra i da página n. Lendo: continua a voz dali. Pausado: só move a marca.
+  async function irParaTrecho(n, i) {
+    const continuar = estado.lendo;
+    if (n !== estado.atual) {
+      if (n < estado.primeira) {
+        // página de antes não está na tela: refaz a tela a partir dela
+        parar();
+        if (await irParaPagina(n, i) && continuar) tocar(i);
+        return;
+      }
+      while (estado.ultima < n) {
+        if (!(await anexarProxima())) return;
+      }
+      estado.atual = n;
+      atualizarBotoes();
+    }
+    if (continuar) { tocar(i); return; }
+    const pagina = estado.prontas[n];
+    if (pagina) marcarFrase(i, Texto.fimDaFrase(pagina, i));
+    destacar(i, true);
+  }
+
+  async function trechoProximo() {
+    const pagina = estado.prontas[estado.atual];
+    if (!pagina) return;
+    const fim = Texto.fimDaFrase(pagina, estado.pos);
+    if (fim + 1 < pagina.palavras.length) return irParaTrecho(estado.atual, fim + 1);
+    if (estado.atual + 1 < estado.fonte.total) return irParaTrecho(estado.atual + 1, 0);
+    status('Você já está no último trecho.');
+  }
+
+  // Como no player de música: se já passou do começo da frase, volta para o começo dela;
+  // se está no começo, volta para a frase de antes (até na página anterior).
+  async function trechoAnterior() {
+    const pagina = estado.prontas[estado.atual];
+    if (!pagina) return;
+    const ini = Texto.inicioDaFrase(pagina, estado.pos);
+    if (estado.pos - ini >= 2) return irParaTrecho(estado.atual, ini);
+    if (ini > 0) return irParaTrecho(estado.atual, Texto.inicioDaFrase(pagina, ini - 1));
+    if (estado.atual === 0) { status('Você já está no começo.'); return irParaTrecho(0, 0); }
+    try {
+      const antes = await prepararPagina(estado.atual - 1);
+      return irParaTrecho(estado.atual - 1, Texto.inicioDaFrase(antes, antes.palavras.length - 1));
+    } catch (e) {
+      status(`Erro na página ${estado.atual}: ${e.message}`);
+    }
+  }
+
+  tela.pagAnt.onclick = trechoAnterior;
+  tela.pagProx.onclick = trechoProximo;
 
   // Clicar numa palavra (de qualquer página na tela): lê a partir dela
   tela.leitura.addEventListener('click', e => {
@@ -695,12 +744,15 @@
     atualizarBotoes();
   };
 
-  // Atalhos: espaço = ler/pausar; setas = página
+  // Atalhos: espaço = ler/pausar; setas = trecho; Shift + setas = página
   document.addEventListener('keydown', e => {
     if (e.target.closest('select, input, textarea, dialog') || e.ctrlKey || e.altKey || e.metaKey) return;
     if (e.code === 'Space') { e.preventDefault(); if (estado.fonte) tela.tocar.click(); }
-    else if (e.key === 'ArrowRight' && !tela.pagProx.disabled) trocarPagina(1);
-    else if (e.key === 'ArrowLeft' && !tela.pagAnt.disabled) trocarPagina(-1);
+    else if (!estado.fonte) return;
+    else if (e.key === 'ArrowRight' && e.shiftKey) { if (estado.atual + 1 < estado.fonte.total) trocarPagina(1); }
+    else if (e.key === 'ArrowLeft' && e.shiftKey) { if (estado.atual > 0) trocarPagina(-1); }
+    else if (e.key === 'ArrowRight') trechoProximo();
+    else if (e.key === 'ArrowLeft') trechoAnterior();
     else if (['ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'].includes(e.key)) soltarDaLeitura();
   });
   // Botão com foco + espaço: o navegador "clica" no keyup. Sem isto, o espaço
@@ -727,7 +779,7 @@
     '',
     'Aperte o botão de tocar e escute. Repare que a palavra que está sendo lida fica marcada em amarelo, e a frase inteira ganha um fundo mais claro. É como um karaokê de livro.',
     '',
-    'Clique em qualquer palavra deste parágrafo e a leitura começa dali. A barra de espaço pausa e continua. As setas do teclado trocam de página.',
+    'Clique em qualquer palavra deste parágrafo e a leitura começa dali. A barra de espaço pausa e continua. Os botões de voltar e avançar, e as setas do teclado, pulam uma frase por vez.',
     '',
     'Durante a leitura, você pode rolar a página à vontade. Para a tela voltar a acompanhar a voz, toque em "Voltar para a leitura".',
     '',
